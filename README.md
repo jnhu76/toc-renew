@@ -5,9 +5,19 @@
 📚 **EPUB/PDF 目录检查、修复、AI 优化工具**
 **EPUB/PDF Table of Contents Inspection, Repair & AI Optimization Tool**
 
+[![Tests](https://img.shields.io/badge/tests%20passing-336%2F336-brightgreen)]()
+[![Coverage](https://img.shields.io/badge/coverage-76.7%25-brightgreen)]()
+[![Ruff](https://img.shields.io/badge/ruff-clean-brightgreen)]()
+[![Python](https://img.shields.io/badge/python-%3E%3D3.12-blue)]()
+[![License](https://img.shields.io/badge/license-MIT-blue)]()
+
 [English](#english) · [中文](#中文)
 
 </div>
+
+---
+
+> **Status: Alpha** — Core repair loop tested with 336 passing tests. Real-world EPUB compatibility still being validated. See [CHANGELOG.md](./CHANGELOG.md) and [docs/OPERATING-WORKFLOW.md](./docs/OPERATING-WORKFLOW.md) for details.
 
 ---
 
@@ -30,9 +40,29 @@ epub-toc-fixer inspects, repairs, and optimizes the table of contents in EPUB an
 - **Plan**: Analyze TOC issues deterministically without modifying files
 - **Fix**: Repair TOC using deterministic rules
 - **AI Optimization**: Optional LLM-powered TOC improvement (OpenAI, Ollama, or any OpenAI-compatible API)
-- **Validate**: Verify repaired EPUB structure
+- **Validate**: Verify repaired EPUB structure (strict mode rejects broken links)
 - **Diff**: Compare original and repaired files
 - **Secure**: ZIP preflight checks, XML external entity protection, read-only source files
+- **Post-write validation**: Re-opens output, re-extracts TOC, rejects corrupted files
+- **ZIP fidelity**: Unmodified entries preserve original compression method
+
+### Current Status (v0.1.0-alpha)
+
+**Verified capabilities:**
+- EPUB 2/3 inspection, planning, and repair
+- Missing nav/NCX creation with OPF manifest/spine updates
+- Rich-text heading extraction (spans, em, nested elements)
+- Stable anchor generation for headings lacking IDs
+- href relativization relative to nav/NCX location
+- Post-write structural validation
+- Idempotent repair (second fix produces stable results)
+- 336 passing tests, 76.67% coverage
+
+**Known limitations:**
+- ZIP `date_time`, `external_attr`, `extra` not preserved
+- Non-flat EPUBs with `../` in manifest hrefs may not resolve correctly
+- EPUBCheck requires Java (optional)
+- See [CHANGELOG.md](./CHANGELOG.md) for full details
 
 ---
 
@@ -247,6 +277,9 @@ uv run mypy src
 cd frontend && npm install && npm run dev
 ```
 
+See [docs/OPERATING-WORKFLOW.md](./docs/OPERATING-WORKFLOW.md) for the full operating and iteration workflow.
+See [CHANGELOG.md](./CHANGELOG.md) for version history.
+
 ### Project Structure
 
 ```
@@ -351,9 +384,29 @@ epub-toc-fixer 是一款 EPUB/PDF 电子书目录检查、修复与 AI 优化工
 - **plan**: 确定性分析目录问题，不修改文件
 - **fix**: 采用确定性规则修复目录
 - **AI 优化**: 可选 LLM 智能优化目录（支持 OpenAI、Ollama 及任意 OpenAI 兼容 API）
-- **validate**: 验证修复后的 EPUB 结构
+- **validate**: 验证修复后的 EPUB 结构（严格模式拒绝损坏链接）
 - **diff**: 比较原始与修复后的文件
 - **安全**: ZIP 预检、XML 外部实体防护、源文件只读
+- **Post-write validation**: 重新打开输出、重新提取目录、拒绝损坏文件
+- **ZIP 保真**: 未修改条目保留原始压缩方式
+
+### 当前状态 (v0.1.0-alpha)
+
+**已验证能力：**
+- EPUB 2/3 检查、计划、修复
+- 缺失 nav/NCX 时创建目录并更新 OPF manifest/spine
+- 富文本标题提取（span、em、嵌套元素）
+- 为缺少 ID 的标题生成稳定 anchor
+- href 相对于 nav/NCX 位置计算
+- 写入后结构验证
+- 幂等修复（第二次修复结果稳定）
+- 336 个测试通过，76.67% 覆盖率
+
+**已知限制：**
+- ZIP `date_time`、`external_attr`、`extra` 不保留
+- 非平面 EPUB 中使用 `../` 的 manifest href 可能无法正确解析
+- EPUBCheck 需要 Java（可选）
+- 详见 [CHANGELOG.md](./CHANGELOG.md)
 
 ---
 
