@@ -73,6 +73,9 @@ tmp/
 temp/
 *.tmp
 
+# Review results
+.review-results/
+
 # Tauri
 src-tauri/target/
 src-tauri/binaries/
