@@ -12,14 +12,26 @@ if TYPE_CHECKING:
 
 
 def get_element_text(elem: etree._Element) -> str:
-    """获取元素的完整文本内容 (含子元素的 tail)."""
+    """获取元素的完整文本内容 (含所有子元素文本).
+
+    使用 itertext() 收集所有 inline text，包括深层嵌套的子元素。
+    &nbsp; (U+00A0) 会被转为普通空格，所有连续空白归一为单个空格。
+    """
+    import re
+
+    # itertext() yields: text before first child, then for each child:
+    # the child's text and its tail. This covers all visible inline text.
     parts: list[str] = []
-    if elem.text:
-        parts.append(elem.text)
-    for child in elem:
-        if child.tail:
-            parts.append(child.tail)
-    return "".join(parts).strip()
+    for text in elem.itertext():
+        if text:
+            # Convert non-breaking space to regular space
+            text = text.replace(" ", " ")
+            parts.append(text)
+
+    # Join fragments directly (no extra spaces added between them)
+    raw = "".join(parts)
+    # Collapse any consecutive whitespace (including nbsp-derived) to single space
+    return re.sub(r"\s+", " ", raw).strip()
 
 
 def resolve_toc_href(

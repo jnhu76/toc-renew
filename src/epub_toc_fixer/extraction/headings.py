@@ -88,6 +88,9 @@ def extract_heading_candidates(
 ) -> list[AvailableTarget]:
     """从 XHTML 文档中提取标题候选.
 
+    使用单次 depth-first DOM traversal，每个 DOM 元素最多产生一个候选。
+    候选具有全局 DOM ordinal 作为稳定的 document_order。
+
     Args:
         xhtml_bytes: XHTML 文档字节.
         document_href: 文档 href.
@@ -107,110 +110,101 @@ def extract_heading_candidates(
     xhtml_ns = NAMESPACES["xhtml"]
     epub_ns = NAMESPACES["epub"]
 
-    # 1. 提取 h1-h6
-    for level in range(1, 7):
-        tag = f"h{level}"
-        for elem in root.iter(f"{{{xhtml_ns}}}{tag}"):
-            text = _get_element_text(elem)
-            if not text:
-                continue
-            href = _make_href(document_href, elem)
-            candidates.append(
-                AvailableTarget(
-                    target_id=href,
-                    document_href=document_href,
-                    fragment=elem.get("id"),
-                    resolved_href=document_href,
-                    spine_index=spine_index,
-                    document_order=_get_element_order(elem),
-                    tag=tag,
-                    heading_level=level,
-                    text=text,
-                    normalized_text=_normalize_text(text),
-                    source="heading",
-                    candidate_kind="heading",
-                    has_existing_anchor=elem.get("id") is not None,
-                )
-            )
+    # Global DOM ordinal counter for stable depth-first ordering.
+    # root.iter() visits each element exactly once, so no dedup needed.
+    dom_ordinal = 0
 
-    # 2. 提取带有标题语义 class/id 的元素
     for elem in root.iter():
-        elem_class = elem.get("class", "") or ""
-        elem_id = elem.get("id", "") or ""
         tag = elem.tag.split("}")[-1] if "}" in elem.tag else elem.tag
 
-        if tag in ("h1", "h2", "h3", "h4", "h5", "h6"):
-            continue  # 已经处理过
+        # Determine if this element is a heading candidate and its source
+        source = _classify_element(tag, elem, xhtml_ns, epub_ns)
+        if source is None:
+            continue
 
-        if _has_title_semantics(elem_class) or _has_title_semantics(elem_id):
-            text = _get_element_text(elem)
-            if not text:
-                continue
-            href = _make_href(document_href, elem)
-            candidates.append(
-                AvailableTarget(
-                    target_id=href,
-                    document_href=document_href,
-                    fragment=elem.get("id"),
-                    resolved_href=document_href,
-                    spine_index=spine_index,
-                    document_order=_get_element_order(elem),
-                    tag=tag,
-                    heading_level=None,
-                    text=text,
-                    normalized_text=_normalize_text(text),
-                    source="class-semantics",
-                    candidate_kind="semantic",
-                    has_existing_anchor=elem.get("id") is not None,
-                )
-            )
+        text = _get_element_text(elem)
+        if not text:
+            continue
 
-    # 3. 提取带有 epub:type 章节语义的元素
-    for elem in root.iter():
-        epub_type = elem.get(f"{{{epub_ns}}}type", "")
-        if epub_type in (
-            "chapter",
-            "part",
-            "section",
-            "preface",
-            "foreword",
-            "afterword",
-            "appendix",
-            "prologue",
-            "epilogue",
-        ):
-            text = _get_element_text(elem)
-            if not text:
-                continue
-            href = _make_href(document_href, elem)
-            candidates.append(
-                AvailableTarget(
-                    target_id=href,
-                    document_href=document_href,
-                    fragment=elem.get("id"),
-                    resolved_href=document_href,
-                    spine_index=spine_index,
-                    document_order=_get_element_order(elem),
-                    tag=elem.tag.split("}")[-1] if "}" in elem.tag else elem.tag,
-                    heading_level=None,
-                    text=text,
-                    normalized_text=_normalize_text(text),
-                    source="epub-type",
-                    candidate_kind="epub-type",
-                    has_existing_anchor=elem.get("id") is not None,
-                )
+        heading_level = _heading_level_from_tag(tag)
+        fragment = elem.get("id")
+
+        candidates.append(
+            AvailableTarget(
+                target_id=_make_href(document_href, elem),
+                document_href=document_href,
+                fragment=fragment,
+                resolved_href=document_href,
+                spine_index=spine_index,
+                document_order=dom_ordinal,
+                tag=tag,
+                heading_level=heading_level,
+                text=text,
+                normalized_text=_normalize_text(text),
+                source=source,
+                candidate_kind=_kind_from_source(source),
+                has_existing_anchor=fragment is not None,
             )
+        )
+        dom_ordinal += 1
 
     return candidates
 
 
-def _get_element_order(elem: etree._Element) -> int:
-    """获取元素在文档中的大致顺序."""
-    # 使用元素的位置作为顺序
-    parent = elem.getparent()
-    if parent is not None:
-        return list(parent).index(elem)
-    return 0
+def _classify_element(
+    tag: str,
+    elem: etree._Element,
+    xhtml_ns: str,
+    epub_ns: str,
+) -> str | None:
+    """Classify an element as a heading candidate.
+
+    Returns the source string if it's a candidate, None otherwise.
+    Priority: heading > epub:type > class-semantics.
+    """
+    # 1. h1-h6 headings
+    if tag in ("h1", "h2", "h3", "h4", "h5", "h6"):
+        return "heading"
+
+    # 2. epub:type chapter semantics (higher priority than class)
+    epub_type = elem.get(f"{{{epub_ns}}}type", "")
+    if epub_type in (
+        "chapter",
+        "part",
+        "section",
+        "preface",
+        "foreword",
+        "afterword",
+        "appendix",
+        "prologue",
+        "epilogue",
+    ):
+        return "epub-type"
+
+    # 3. class/id title semantics
+    elem_class = elem.get("class", "") or ""
+    elem_id_attr = elem.get("id", "") or ""
+    if _has_title_semantics(elem_class) or _has_title_semantics(elem_id_attr):
+        return "class-semantics"
+
+    return None
+
+
+def _kind_from_source(source: str) -> str:
+    """Map source string to candidate_kind."""
+    mapping = {
+        "heading": "heading",
+        "class-semantics": "semantic",
+        "epub-type": "epub-type",
+    }
+    return mapping.get(source, "unknown")
+
+
+def _heading_level_from_tag(tag: str) -> int | None:
+    """Extract heading level from tag name (h1-h6)."""
+    if len(tag) == 2 and tag[0] == "h" and tag[1].isdigit():
+        return int(tag[1])
+    return None
 
 
 def _make_href(document_href: str, elem: etree._Element) -> str:
