@@ -239,8 +239,8 @@ class RepairService:
 
             report.final_toc = final_toc
 
-            # 验证
-            validation = self._validate_toc(final_toc, prep.structure, prep.candidates)
+            # 验证 (strict mode for final output)
+            validation = self._validate_toc(final_toc, prep.structure, prep.candidates, strict=True)
             report.validation = validation
             if not validation.is_valid:
                 report.exit_code = EXIT_VALIDATION_FAILED
@@ -321,6 +321,7 @@ class RepairService:
         toc: TocProposal,
         structure: EpubStructure,
         candidates: list[AvailableTarget],
+        strict: bool = False,
     ) -> ValidationResult:
         """验证目录."""
         from ..validation.toc import validate_toc
@@ -336,6 +337,7 @@ class RepairService:
             manifest_hrefs,
             structure.spine_hrefs,
             available_ids,
+            strict=strict,
         )
 
     def _generate_modified_entries(

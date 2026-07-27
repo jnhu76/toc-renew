@@ -43,17 +43,56 @@ def resolve_toc_href(
 
     如果 node.href 已包含 fragment, 直接返回;
     否则从 target_map 中查找对应的候选并拼接 fragment。
+    返回的 href 相对于 base_href (nav/NCX 文件位置) 计算。
     """
     if "#" in node.href:
-        return node.href
+        # Already has fragment — relativize the path part
+        path_part, fragment = node.href.split("#", 1)
+        rel_path = _relativize(base_href, path_part)
+        return f"{rel_path}#{fragment}"
 
     candidate = target_map.get(node.href)
     if candidate:
         if candidate.fragment:
-            return f"{candidate.document_href}#{candidate.fragment}"
-        return candidate.document_href
+            rel_path = _relativize(base_href, candidate.document_href)
+            return f"{rel_path}#{candidate.fragment}"
+        return _relativize(base_href, candidate.document_href)
 
     return node.href
+
+
+def _relativize(base_href: str, target_href: str) -> str:
+    """计算 target_href 相对于 base_href 的相对路径.
+
+    使用 POSIX EPUB 路径逻辑，不使用操作系统 Path.relative_to()。
+    """
+    import posixpath
+
+    if not base_href or not target_href:
+        return target_href
+
+    base_dir = posixpath.dirname(base_href)
+    if not base_dir:
+        return target_href
+
+    # Compute relative path from base_dir to target_href
+    base_parts = base_dir.split("/")
+    target_parts = target_href.split("/")
+
+    # Find common prefix
+    common = 0
+    for b, t in zip(base_parts, target_parts):
+        if b == t:
+            common += 1
+        else:
+            break
+
+    # Go up from base_dir to common ancestor, then down to target
+    up_count = len(base_parts) - common
+    down_parts = target_parts[common:]
+
+    result_parts = [".."] * up_count + down_parts
+    return "/".join(result_parts) if result_parts else target_href
 
 
 def escape_xml_attr(text: str) -> str:
