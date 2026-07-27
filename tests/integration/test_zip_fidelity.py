@@ -97,15 +97,15 @@ class TestZipFidelity:
 
         assert report.success, f"fix failed: {report.messages}"
 
-        with zipfile.ZipFile(str(input_path)) as zf_in:
-            with zipfile.ZipFile(str(output_path)) as zf_out:
-                for name in zf_in.namelist():
-                    if name in ("OEBPS/nav.xhtml", "OEBPS/content.opf"):
-                        continue  # modified entries
-                    in_data = zf_in.read(name)
-                    out_data = zf_out.read(name)
-                    assert _sha256(in_data) == _sha256(out_data), \
-                        f"Entry {name} content changed"
+        with zipfile.ZipFile(str(input_path)) as zf_in, \
+             zipfile.ZipFile(str(output_path)) as zf_out:
+            for name in zf_in.namelist():
+                if name in ("OEBPS/nav.xhtml", "OEBPS/content.opf"):
+                    continue  # modified entries
+                in_data = zf_in.read(name)
+                out_data = zf_out.read(name)
+                assert _sha256(in_data) == _sha256(out_data), \
+                    f"Entry {name} content changed"
 
     def test_unmodified_entries_preserve_compression(self, tmp_path: Path):
         """Non-target entries must retain original compress_type."""
@@ -121,15 +121,15 @@ class TestZipFidelity:
 
         assert report.success
 
-        with zipfile.ZipFile(str(input_path)) as zf_in:
-            with zipfile.ZipFile(str(output_path)) as zf_out:
-                for name in zf_in.namelist():
-                    if name in ("OEBPS/nav.xhtml", "OEBPS/content.opf"):
-                        continue
-                    in_info = zf_in.getinfo(name)
-                    out_info = zf_out.getinfo(name)
-                    assert in_info.compress_type == out_info.compress_type, \
-                        f"Entry {name} compress_type changed: {in_info.compress_type} -> {out_info.compress_type}"
+        with zipfile.ZipFile(str(input_path)) as zf_in, \
+             zipfile.ZipFile(str(output_path)) as zf_out:
+            for name in zf_in.namelist():
+                if name in ("OEBPS/nav.xhtml", "OEBPS/content.opf"):
+                    continue
+                in_info = zf_in.getinfo(name)
+                out_info = zf_out.getinfo(name)
+                assert in_info.compress_type == out_info.compress_type, \
+                    f"Entry {name} compress_type changed: {in_info.compress_type} -> {out_info.compress_type}"
 
     def test_mimetype_first_and_stored(self, tmp_path: Path):
         """mimetype must be first entry and ZIP_STORED."""

@@ -17,8 +17,6 @@ import re
 import zipfile
 from pathlib import Path
 
-import pytest
-
 from epub_toc_fixer.adapters.epub.ebooklib_backend import EbooklibBackend
 from epub_toc_fixer.adapters.epub.xml_support import parse_xml_safe
 from epub_toc_fixer.models.reports import AiMode, AnchorPolicy, RepairOptions
@@ -258,7 +256,6 @@ class TestAnchorPreserve:
             ch1 = zf.read("OEBPS/ch1.xhtml")
 
         # With PRESERVE, headings without ids should remain without ids
-        ids = _find_ids_in_xhtml(ch1)
         # Only pre-existing ids should be present (none in this fixture)
         assert "Chapter 1" not in str(ch1) or 'id=' not in str(ch1).split('<h1')[1].split('>')[0], \
             "PRESERVE should not add id to h1"
@@ -291,7 +288,7 @@ class TestAnchorAddMissing:
 
         # nav fragments should point to generated ids
         nav_links = _extract_nav_href_fragments(nav)
-        for path, frag in nav_links:
+        for _path, frag in nav_links:
             if frag:
                 assert frag in ids, f"nav fragment {frag!r} not found in XHTML ids: {ids}"
 
@@ -312,7 +309,6 @@ class TestAnchorAddMissing:
         with zipfile.ZipFile(str(output_path)) as zf:
             ch1 = zf.read("OEBPS/ch1.xhtml")
 
-        ids = _find_ids_in_xhtml(ch1)
         # Both "Notes" headings should have ids, and they should be different
         # Count how many heading ids we have
         root = parse_xml_safe(ch1)
@@ -345,18 +341,11 @@ class TestAnchorAddMissing:
         with zipfile.ZipFile(str(output_path)) as zf:
             ch1 = zf.read("OEBPS/ch1.xhtml")
 
-        ids = _find_ids_in_xhtml(ch1)
         # existing-id must be preserved
+        ids = _find_ids_in_xhtml(ch1)
         assert "existing-id" in ids, "Existing id was lost"
         # All ids must be unique
-        root = parse_xml_safe(ch1)
-        ns = "http://www.w3.org/1999/xhtml"
-        all_ids = []
-        for elem in root.iter():
-            elem_id = elem.get("id")
-            if elem_id:
-                all_ids.append(elem_id)
-        assert len(all_ids) == len(set(all_ids)), f"Duplicate ids found: {all_ids}"
+        assert len(ids) == len(set(ids)), f"Duplicate ids found: {ids}"
 
     def test_add_missing_ids_are_valid(self, tmp_path: Path):
         """Generated ids must be valid XML IDs (NCName)."""
@@ -404,7 +393,6 @@ class TestAnchorAddMissing:
 
         # Count total id attributes — should be same as after first fix
         root = parse_xml_safe(ch1)
-        ns = "http://www.w3.org/1999/xhtml"
         id_count = 0
         for elem in root.iter():
             if elem.get("id"):

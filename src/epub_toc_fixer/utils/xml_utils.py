@@ -81,7 +81,7 @@ def _relativize(base_href: str, target_href: str) -> str:
 
     # Find common prefix
     common = 0
-    for b, t in zip(base_parts, target_parts):
+    for b, t in zip(base_parts, target_parts, strict=False):
         if b == t:
             common += 1
         else:

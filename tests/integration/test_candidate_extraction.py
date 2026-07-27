@@ -21,7 +21,7 @@ def _xhtml(body: str) -> bytes:
     return f"""<?xml version="1.0"?>
 <html xmlns="http://www.w3.org/1999/xhtml" xmlns:epub="http://www.idpf.org/2007/ops">
 <body>{body}</body>
-</html>""".encode("utf-8")
+</html>""".encode()
 
 
 # ── F1: Rich-text heading text ──────────────────────────────────────────

@@ -11,10 +11,7 @@ import io
 import zipfile
 from pathlib import Path
 
-import pytest
-
 from epub_toc_fixer.adapters.epub.ebooklib_backend import EbooklibBackend
-from epub_toc_fixer.adapters.epub.xml_support import parse_xml_safe
 from epub_toc_fixer.models.reports import AiMode, AnchorPolicy, RepairOptions
 from epub_toc_fixer.models.toc import TocNode, TocProposal
 from epub_toc_fixer.repair.service import RepairService

@@ -165,7 +165,7 @@ def create_app() -> FastAPI:
 
         如果 ai_api_key 为空或全是掩码字符，则保留原有 key 不变。
         """
-        from ..config import save_config_to_toml, get_config_file
+        from ..config import save_config_to_toml
 
         values = {
             "ai_provider": req.ai_provider,

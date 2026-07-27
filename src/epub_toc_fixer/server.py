@@ -11,11 +11,8 @@ from __future__ import annotations
 
 import argparse
 import sys
-from typing import Optional
 
-import uvicorn
-from uvicorn.config import Config
-from uvicorn.server import Server
+from uvicorn import Config, Server
 
 
 class PortReportingServer(Server):

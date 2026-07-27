@@ -107,11 +107,6 @@ def validate_final_toc(
 
     manifest_hrefs = {item.href for item in structure.package.manifest_items}
     manifest_by_href = {item.href: item for item in structure.package.manifest_items}
-    spine_hrefs = structure.spine_hrefs
-
-    # Collect all available target ids (from candidates would be ideal,
-    # but here we check against actual files and fragments)
-    all_ids = toc.all_hrefs()
 
     # Check each href
     for node in _flatten_nodes(toc.nodes):
@@ -127,9 +122,9 @@ def validate_final_toc(
 
         # Split path and fragment
         if "#" in href:
-            path_part, fragment = href.split("#", 1)
+            path_part, _fragment = href.split("#", 1)
         else:
-            path_part, fragment = href, None
+            path_part = href
 
         if not path_part:
             # Fragment-only href — check against current document

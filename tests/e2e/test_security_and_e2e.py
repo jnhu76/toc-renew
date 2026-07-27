@@ -707,4 +707,7 @@ class TestWebSecurity:
         assert resp.status_code == 200
         data = resp.json()
         assert "api_key" not in data
-        assert "key" not in str(data).lower() or data.get("ai_provider") in ("off", "openai", "ollama")
+        # Verify API key is masked (contains asterisks or is empty)
+        key_field = data.get("ai_api_key_masked", "")
+        assert "*" in key_field or key_field == "", \
+            f"API key not properly masked: {key_field!r}"

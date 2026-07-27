@@ -110,16 +110,16 @@ class TestIdempotency:
         report2 = service.fix(str(output1_path), str(output2_path), options)
         assert report2.success
 
-        with zipfile.ZipFile(str(output1_path)) as zf1:
-            with zipfile.ZipFile(str(output2_path)) as zf2:
-                ch1_first = zf1.read("OEBPS/ch1.xhtml")
-                ch1_second = zf2.read("OEBPS/ch1.xhtml")
+        with zipfile.ZipFile(str(output1_path)) as zf1, \
+             zipfile.ZipFile(str(output2_path)) as zf2:
+            ch1_first = zf1.read("OEBPS/ch1.xhtml")
+            ch1_second = zf2.read("OEBPS/ch1.xhtml")
 
-                ids_first = _count_ids_in_xhtml(ch1_first)
-                ids_second = _count_ids_in_xhtml(ch1_second)
+            ids_first = _count_ids_in_xhtml(ch1_first)
+            ids_second = _count_ids_in_xhtml(ch1_second)
 
-                assert ids_second == ids_first, \
-                    f"Second fix added more anchors: {ids_first} -> {ids_second}"
+            assert ids_second == ids_first, \
+                f"Second fix added more anchors: {ids_first} -> {ids_second}"
 
     def test_second_fix_nav_stable(self, tmp_path: Path):
         """nav structure should be stable between first and second fix."""
@@ -139,24 +139,24 @@ class TestIdempotency:
         report2 = service.fix(str(output1_path), str(output2_path), options)
         assert report2.success
 
-        with zipfile.ZipFile(str(output1_path)) as zf1:
-            with zipfile.ZipFile(str(output2_path)) as zf2:
-                nav1 = zf1.read("OEBPS/nav.xhtml")
-                nav2 = zf2.read("OEBPS/nav.xhtml")
+        with zipfile.ZipFile(str(output1_path)) as zf1, \
+             zipfile.ZipFile(str(output2_path)) as zf2:
+            nav1 = zf1.read("OEBPS/nav.xhtml")
+            nav2 = zf2.read("OEBPS/nav.xhtml")
 
-                # Extract hrefs from both navs
-                def extract_hrefs(nav_bytes):
-                    root = parse_xml_safe(nav_bytes)
-                    ns = "http://www.w3.org/1999/xhtml"
-                    epub_ns = "http://www.idpf.org/2007/ops"
-                    hrefs = []
-                    for nav in root.iter(f"{{{ns}}}nav"):
-                        if nav.get(f"{{{epub_ns}}}type") == "toc":
-                            for a in nav.iter(f"{{{ns}}}a"):
-                                hrefs.append(a.get("href", ""))
-                    return hrefs
+            # Extract hrefs from both navs
+            def extract_hrefs(nav_bytes):
+                root = parse_xml_safe(nav_bytes)
+                ns = "http://www.w3.org/1999/xhtml"
+                epub_ns = "http://www.idpf.org/2007/ops"
+                hrefs = []
+                for nav in root.iter(f"{{{ns}}}nav"):
+                    if nav.get(f"{{{epub_ns}}}type") == "toc":
+                        for a in nav.iter(f"{{{ns}}}a"):
+                            hrefs.append(a.get("href", ""))
+                return hrefs
 
-                hrefs1 = extract_hrefs(nav1)
-                hrefs2 = extract_hrefs(nav2)
-                assert hrefs1 == hrefs2, \
-                    f"nav hrefs changed: {hrefs1} -> {hrefs2}"
+            hrefs1 = extract_hrefs(nav1)
+            hrefs2 = extract_hrefs(nav2)
+            assert hrefs1 == hrefs2, \
+                f"nav hrefs changed: {hrefs1} -> {hrefs2}"

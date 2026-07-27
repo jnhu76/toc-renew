@@ -390,7 +390,7 @@ class RepairService:
                     modified[structure.package.path] = opf_bytes
 
         if structure.is_epub2:
-            ncx_href, ncx_bytes, ncx_created = self._ensure_ncx_epub2(structure, toc, candidates)
+            ncx_href, ncx_bytes, _ncx_created = self._ensure_ncx_epub2(structure, toc, candidates)
             ncx_zip_path = structure.resolve_href(ncx_href)
             modified[ncx_zip_path] = ncx_bytes
             # Always update OPF for EPUB2: _add_ncx_to_opf is idempotent.
@@ -427,6 +427,7 @@ class RepairService:
             try:
                 xhtml_bytes = self._backend.read_entry_bytes(source_path, zip_path)
             except Exception:
+                logger.debug("Failed to read %s for anchor application", doc_href)
                 continue
 
             # Collect existing ids to avoid conflicts

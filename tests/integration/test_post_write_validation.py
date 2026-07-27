@@ -10,8 +10,6 @@ import io
 import zipfile
 from pathlib import Path
 
-import pytest
-
 from epub_toc_fixer.adapters.epub.ebooklib_backend import EbooklibBackend
 from epub_toc_fixer.models.reports import AiMode, AnchorPolicy, RepairOptions
 from epub_toc_fixer.repair.service import RepairService
@@ -79,19 +77,15 @@ class CorruptingBackend(EbooklibBackend):
         with zipfile.ZipFile(output_path, "a") as zf:
             nav = zf.read("OEBPS/nav.xhtml")
             corrupted = nav.replace(b"ch1.xhtml", b"nonexistent.xhtml")
-            # We can't easily modify in-place, so we rewrite
-            # Use a temp approach
-            import tempfile
-            import os
-
-            tmp_path = str(output_path) + ".corrupt.tmp"
+            # Rewrite with corrupted nav
+            tmp_path = Path(str(output_path) + ".corrupt.tmp")
             with zipfile.ZipFile(tmp_path, "w") as zf_out:
                 for name in zf.namelist():
                     data = zf.read(name)
                     if name == "OEBPS/nav.xhtml":
                         data = corrupted
                     zf_out.writestr(name, data)
-            os.replace(tmp_path, output_path)
+            tmp_path.replace(output_path)
 
 
 class TestPostWriteValidation:

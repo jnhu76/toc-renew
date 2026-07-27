@@ -10,13 +10,10 @@ import io
 import zipfile
 from pathlib import Path
 
-import pytest
-
 from epub_toc_fixer.adapters.epub.ebooklib_backend import EbooklibBackend
 from epub_toc_fixer.adapters.epub.xml_support import NAMESPACES, parse_xml_safe
 from epub_toc_fixer.models.reports import AiMode, AnchorPolicy, RepairOptions
 from epub_toc_fixer.repair.service import RepairService
-
 
 # ── Helpers ──────────────────────────────────────────────────────────────
 
@@ -405,10 +402,7 @@ class TestMissingNavRepair:
                 path_part = href.split("#")[0]
                 if path_part:
                     # Resolve relative to nav location
-                    if nav_dir:
-                        full_path = f"{nav_dir}/{path_part}"
-                    else:
-                        full_path = path_part
+                    full_path = f"{nav_dir}/{path_part}" if nav_dir else path_part
                     assert full_path in names, f"nav href {href} points to non-existent file (resolved: {full_path})"
 
     def test_epub3_nav_file_missing_creates_new(self, tmp_path: Path):

@@ -13,7 +13,6 @@ Priority (highest to lowest):
 
 from __future__ import annotations
 
-import os
 from functools import lru_cache
 from pathlib import Path
 from typing import Any
@@ -132,6 +131,7 @@ def save_config_to_toml(values: dict[str, Any]) -> Path:
     Returns the file path written.
     """
     import tomllib  # Python 3.11+
+
     import tomli_w
 
     config_file = get_config_file()
@@ -140,7 +140,7 @@ def save_config_to_toml(values: dict[str, Any]) -> Path:
     existing: dict[str, Any] = {}
     if config_file.exists():
         try:
-            with open(config_file, "rb") as f:
+            with config_file.open("rb") as f:
                 existing = tomllib.load(f)
         except Exception:
             existing = {}
@@ -149,7 +149,7 @@ def save_config_to_toml(values: dict[str, Any]) -> Path:
     existing.update(values)
 
     # Write back
-    with open(config_file, "wb") as f:
+    with config_file.open("wb") as f:
         tomli_w.dump(existing, f)
 
     # Invalidate cache so next get_config() picks up new values

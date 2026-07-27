@@ -268,8 +268,10 @@ class EbooklibBackend(EpubBackend):
                         result.add_error(f"包含 NUL 字符的路径: {name}")
                         continue
 
-                    # 检查符号链接 (external_attr 高 16 位)
-                    if info.external_attr >> 16 == 0xA1FF:
+                    # 检查符号链接 (Unix symlink mode in high 16 bits)
+                    import stat
+                    unix_mode = info.external_attr >> 16
+                    if stat.S_ISLNK(unix_mode):
                         result.add_error(f"符号链接条目: {name}")
                         continue
 
