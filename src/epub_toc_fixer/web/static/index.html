@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <link rel="icon" type="image/svg+xml" href="/vite.svg" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>EPUB/PDF 目录修复</title>
+
+    <script>
+      // 初始化 dark mode 避免闪烁
+      (function() {
+        const stored = localStorage.getItem('epub-toc-theme');
+        const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+        if (stored === 'dark' || (!stored && prefersDark)) {
+          document.documentElement.classList.add('dark');
+        }
+      })();
+    </script>
+    <script type="module" crossorigin src="/assets/index-Dxd78-xR.js"></script>
+    <link rel="stylesheet" crossorigin href="/assets/index-DSMyKRYv.css">
+  </head>
+  <body class="font-sans">
+    <div id="root"></div>
+  </body>
+</html>
