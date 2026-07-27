@@ -167,6 +167,11 @@ class EbooklibBackend(EpubBackend):
 
                         zf_out.writestr(entry, data, compress_type=zipfile.ZIP_DEFLATED)
 
+                    # 写入 modified_entries 中新增的条目 (不在源 archive 中)
+                    for name, data in modified_entries.items():
+                        if name not in entries and name != "mimetype":
+                            zf_out.writestr(name, data, compress_type=zipfile.ZIP_DEFLATED)
+
                     # 写入新增条目
                     if new_entries:
                         for name, data in new_entries.items():

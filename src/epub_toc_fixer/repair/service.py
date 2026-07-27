@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import io
 import logging
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -248,7 +249,8 @@ class RepairService:
 
             # 写回
             modified = self._generate_modified_entries(
-                prep.structure, final_toc, prep.candidates, options.anchor_policy
+                prep.structure, final_toc, prep.candidates, options.anchor_policy,
+                input_path,
             )
             self._backend.write_epub(input_path, output_path, modified)
 
@@ -342,19 +344,193 @@ class RepairService:
         toc: TocProposal,
         candidates: list[AvailableTarget],
         anchor_policy: AnchorPolicy,
+        source_path: str,
     ) -> dict[str, bytes]:
-        """生成修改的条目."""
+        """生成修改的条目.
+
+        Args:
+            structure: EPUB 结构.
+            toc: 目录提议.
+            candidates: 候选目标.
+            anchor_policy: anchor 策略.
+            source_path: 源 EPUB 文件路径 (用于读取 OPF 进行修改).
+
+        Returns:
+            修改的条目字典 {zip_path: bytes}.
+        """
         modified: dict[str, bytes] = {}
 
-        if structure.is_epub3 and structure.navigation is not None:
-            nav_bytes = write_nav_xhtml(structure, toc.nodes, candidates, structure.navigation.href)
-            modified[structure.resolve_href(structure.navigation.href)] = nav_bytes
+        if structure.is_epub3:
+            nav_href, nav_bytes, nav_created = self._ensure_nav_epub3(structure, toc, candidates)
+            nav_zip_path = structure.resolve_href(nav_href)
+            modified[nav_zip_path] = nav_bytes
+            if nav_created:
+                opf_bytes = self._add_nav_to_opf_manifest(structure, nav_href, source_path)
+                if opf_bytes is not None:
+                    modified[structure.package.path] = opf_bytes
 
-        if structure.is_epub2 and structure.ncx is not None:
-            ncx_bytes = write_ncx(structure, toc.nodes, candidates, structure.ncx.href)
-            modified[structure.resolve_href(structure.ncx.href)] = ncx_bytes
+        if structure.is_epub2:
+            ncx_href, ncx_bytes, ncx_created = self._ensure_ncx_epub2(structure, toc, candidates)
+            ncx_zip_path = structure.resolve_href(ncx_href)
+            modified[ncx_zip_path] = ncx_bytes
+            # Always update OPF for EPUB2: _add_ncx_to_opf is idempotent.
+            # It creates the NCX manifest item if missing and sets spine toc.
+            opf_bytes = self._add_ncx_to_opf(structure, ncx_href, source_path)
+            if opf_bytes is not None:
+                modified[structure.package.path] = opf_bytes
 
         return modified
+
+    def _ensure_nav_epub3(
+        self,
+        structure: EpubStructure,
+        toc: TocProposal,
+        candidates: list[AvailableTarget],
+    ) -> tuple[str, bytes, bool]:
+        """Ensure EPUB3 has a navigation document.
+
+        Returns: (nav_href, nav_bytes, was_created).
+        """
+        if structure.navigation is not None:
+            nav_href = structure.navigation.href
+            nav_bytes = write_nav_xhtml(structure, toc.nodes, candidates, nav_href)
+            return nav_href, nav_bytes, False
+
+        # No navigation document at all — create one
+        nav_href = self._choose_nav_href(structure)
+        nav_bytes = write_nav_xhtml(structure, toc.nodes, candidates, nav_href)
+        return nav_href, nav_bytes, True
+
+    def _ensure_ncx_epub2(
+        self,
+        structure: EpubStructure,
+        toc: TocProposal,
+        candidates: list[AvailableTarget],
+    ) -> tuple[str, bytes, bool]:
+        """Ensure EPUB2 has a toc.ncx.
+
+        Returns: (ncx_href, ncx_bytes, was_created).
+        """
+        if structure.ncx is not None:
+            ncx_href = structure.ncx.href
+            ncx_bytes = write_ncx(structure, toc.nodes, candidates, ncx_href)
+            return ncx_href, ncx_bytes, False
+
+        # No NCX — create one
+        ncx_href = self._choose_ncx_href(structure)
+        ncx_bytes = write_ncx(structure, toc.nodes, candidates, ncx_href)
+        return ncx_href, ncx_bytes, True
+
+    def _choose_nav_href(self, structure: EpubStructure) -> str:
+        """Choose a href for a new nav document (relative to OPF)."""
+        # manifest hrefs are relative to OPF, not ZIP root
+        return "nav.xhtml"
+
+    def _choose_ncx_href(self, structure: EpubStructure) -> str:
+        """Choose a href for a new NCX document (relative to OPF)."""
+        return "toc.ncx"
+
+    def _add_nav_to_opf_manifest(
+        self,
+        structure: EpubStructure,
+        nav_href: str,
+        source_path: str,
+    ) -> bytes | None:
+        """Add a nav item to the OPF manifest. Returns modified OPF bytes or None."""
+        if structure.package is None:
+            return None
+
+        from lxml import etree
+
+        from ..adapters.epub.xml_support import NAMESPACES, create_safe_parser
+
+        opf_path = structure.package.path
+        opf_bytes = self._backend.read_entry_bytes(source_path, opf_path)
+
+        try:
+            tree = etree.parse(io.BytesIO(opf_bytes), create_safe_parser())
+        except Exception:
+            return None
+
+        root = tree.getroot()
+        opf_ns = NAMESPACES["opf"]
+
+        manifest = root.find(f"{{{opf_ns}}}manifest")
+        if manifest is None:
+            manifest = root.find("manifest")
+        if manifest is None:
+            return None
+
+        # Check if nav item already exists
+        for item in manifest:
+            tag = item.tag.split("}")[-1] if "}" in item.tag else item.tag
+            if tag == "item" and "nav" in (item.get("properties") or "").split():
+                return None  # Already has nav item
+
+        # Create new nav item
+        nav_item = etree.SubElement(manifest, f"{{{opf_ns}}}item")
+        nav_item.set("id", "nav")
+        nav_item.set("href", nav_href)
+        nav_item.set("media-type", "application/xhtml+xml")
+        nav_item.set("properties", "nav")
+
+        return etree.tostring(tree, xml_declaration=True, encoding="UTF-8", pretty_print=False)
+
+    def _add_ncx_to_opf(
+        self,
+        structure: EpubStructure,
+        ncx_href: str,
+        source_path: str,
+    ) -> bytes | None:
+        """Add NCX item to OPF manifest and set spine toc. Returns modified OPF bytes or None."""
+        if structure.package is None:
+            return None
+
+        from lxml import etree
+
+        from ..adapters.epub.xml_support import NAMESPACES, create_safe_parser
+
+        opf_path = structure.package.path
+        opf_bytes = self._backend.read_entry_bytes(source_path, opf_path)
+
+        try:
+            tree = etree.parse(io.BytesIO(opf_bytes), create_safe_parser())
+        except Exception:
+            return None
+
+        root = tree.getroot()
+        opf_ns = NAMESPACES["opf"]
+
+        manifest = root.find(f"{{{opf_ns}}}manifest")
+        if manifest is None:
+            manifest = root.find("manifest")
+        if manifest is None:
+            return None
+
+        # Check for existing NCX item
+        ncx_id = None
+        for item in manifest:
+            tag = item.tag.split("}")[-1] if "}" in item.tag else item.tag
+            if tag == "item" and item.get("media-type") == "application/x-dtbncx+xml":
+                ncx_id = item.get("id")
+                break
+
+        if ncx_id is None:
+            # Create new NCX item
+            ncx_item = etree.SubElement(manifest, f"{{{opf_ns}}}item")
+            ncx_id = "ncx"
+            ncx_item.set("id", ncx_id)
+            ncx_item.set("href", ncx_href)
+            ncx_item.set("media-type", "application/x-dtbncx+xml")
+
+        # Set spine toc attribute
+        spine = root.find(f"{{{opf_ns}}}spine")
+        if spine is None:
+            spine = root.find("spine")
+        if spine is not None:
+            spine.set("toc", ncx_id)
+
+        return etree.tostring(tree, xml_declaration=True, encoding="UTF-8", pretty_print=False)
 
     def _make_spine_summary(self, structure: EpubStructure) -> list[SpineSummaryItem]:
         """生成 spine 摘要."""
