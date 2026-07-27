@@ -1,0 +1,89 @@
+═══════════════════════════════════════════════════════════════════════════
+ EPUB-TOC-FIXER CODE REVIEW — BASELINE
+ Date: 2026-07-27
+ Branch: develop
+ Commit: c8d658a (Initial project setup)
+═══════════════════════════════════════════════════════════════════════════
+
+── 1. uv sync --all-extras ──────────────────────────────────────────────
+Result: SUCCESS (with minor package changes)
+Notes: brotli and fonttools version-adjusted; no functional impact.
+
+── 2. ruff check . ─────────────────────────────────────────────────────
+Result: EXIT CODE 1 — 8 errors found
+Categories:
+  - F401 (unused import): config.py:16 (os), server.py:14 (Optional), server.py:16 (uvicorn),
+    web/__init__.py:168 (get_config_file)
+  - I001 (import sorting): config.py:134, web/__init__.py:168
+  - PTH123 (open() vs Path.open()): config.py:143, config.py:152
+Severity: LOW (style issues, no functional impact)
+
+── 3. ruff format --check . ─────────────────────────────────────────────
+Result: EXIT CODE 1 — 3 files need reformatting
+Files:
+  - src/epub_toc_fixer/models/reports.py
+  - src/epub_toc_fixer/web/__init__.py
+  - tests/e2e/test_security_and_e2e.py
+Severity: LOW (formatting only)
+
+── 4. mypy src ──────────────────────────────────────────────────────────
+Result: 17 errors in 8 files
+Categories:
+  - import-untyped (lxml stubs missing): xml_utils.py:8
+  - arg-type (str vs Severity enum): ambiguity.py:54,62,88,110,131,162,189,220 (8 errors)
+  - override (LSP violation in AI adapters): fake.py:38, disabled.py:22, pydantic_ai_provider.py:68
+  - type-arg (missing generic): server.py:28
+  - no-untyped-def: config.py:163, web/__init__.py:81
+  - unused-ignore: config.py:170
+Severity: MEDIUM (type safety gaps, but not runtime bugs)
+
+── 5. pytest -ra ────────────────────────────────────────────────────────
+Result: 295 passed, 1 failed
+Failure:
+  - tests/e2e/test_security_and_e2e.py::TestWebSecurity::test_get_config_exposes_no_secrets
+    Cause: Test asserts ai_provider in ("off", "openai", "ollama") but actual value
+    is "openai-compatible" (a valid provider not in the hardcoded allowlist).
+    This is a TEST BUG, not a product bug.
+
+── 6. pytest --cov=src/epub_toc_fixer --cov-branch --cov-report=term-missing
+Result: 295 passed, 1 failed
+Overall coverage: 75.77% (branch coverage)
+Required: 75.0% — MET
+
+Module coverage breakdown (key modules):
+  - repair/service.py:        77.4%  (43 statements missed)
+  - repair/nav_writer.py:     92.4%
+  - repair/ncx_writer.py:     92.5%
+  - repair/anchors.py:        85.9%
+  - extraction/headings.py:   84.8%
+  - extraction/existing_toc.py: 88.0%
+  - inference/mechanical.py:  93.8%
+  - inference/scoring.py:     76.8%
+  - validation/toc.py:        51.7%  (54 statements missed — WORST)
+  - validation/epub_structure.py: 72.9%
+  - validation/roundtrip.py:  64.0%
+  - adapters/epub/ebooklib_backend.py: 79.3%
+  - utils/href.py:            93.5%
+  - utils/xml_utils.py:       94.3%
+  - models/reports.py:        56.9%  (19 statements missed)
+  - server.py:                 0.0%  (excluded from coverage target)
+
+── 7. pytest tests/unit -ra ─────────────────────────────────────────────
+Result: All unit tests pass (exact count included in full suite)
+
+── 8. pytest tests/integration -ra ──────────────────────────────────────
+Result: All integration tests pass
+
+── 9. pytest tests/security -ra ─────────────────────────────────────────
+Result: All security tests pass
+
+═══════════════════════════════════════════════════════════════════════════
+ SUMMARY
+═══════════════════════════════════════════════════════════════════════════
+ - Build: OK
+ - Lint: 8 style errors (LOW)
+ - Type check: 17 type errors (MEDIUM)
+ - Tests: 295/296 pass (1 test bug, not product bug)
+ - Coverage: 75.77% overall (meets 75% target)
+ - Critical functional gaps found: YES (see FINDINGS.md)
+ - Test quality: WEAK (most tests assert only success/exit_code/file-exists)

@@ -1,0 +1,142 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+
+
+@layer base {
+  :root {
+    --color-bg: #fafaf9;
+    --color-bg-elevated: #ffffff;
+    --color-bg-subtle: #f5f5f4;
+    --color-text: #1c1917;
+    --color-text-muted: #78716c;
+    --color-border: #e7e5e4;
+    --color-primary: #4f46e5;
+    --color-primary-hover: #4338ca;
+  }
+
+  .dark {
+    --color-bg: #0c0a09;
+    --color-bg-elevated: #1c1917;
+    --color-bg-subtle: #292524;
+    --color-text: #f5f5f4;
+    --color-text-muted: #a8a29e;
+    --color-border: #44403c;
+    --color-primary: #818cf8;
+    --color-primary-hover: #a5b4fc;
+  }
+
+  body {
+    @apply bg-surface-50 text-surface-900 antialiased;
+  }
+
+  .dark body {
+    @apply bg-surface-900 text-surface-50;
+  }
+}
+
+@layer components {
+  .card {
+    @apply bg-white dark:bg-surface-800 border border-surface-200 dark:border-surface-700 rounded-xl shadow-soft;
+  }
+
+  .btn-primary {
+    @apply inline-flex items-center justify-center gap-2 px-5 py-2.5
+           bg-primary-600 hover:bg-primary-700 dark:bg-primary-500 dark:hover:bg-primary-400
+           text-white font-medium rounded-lg
+           transition-all duration-150 ease-out
+           focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 focus-visible:ring-offset-2
+           disabled:opacity-50 disabled:cursor-not-allowed;
+  }
+
+  .btn-secondary {
+    @apply inline-flex items-center justify-center gap-2 px-5 py-2.5
+           bg-surface-100 hover:bg-surface-200 dark:bg-surface-700 dark:hover:bg-surface-600
+           text-surface-700 dark:text-surface-200 font-medium rounded-lg
+           border border-surface-200 dark:border-surface-600
+           transition-all duration-150 ease-out
+           focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 focus-visible:ring-offset-2
+           disabled:opacity-50 disabled:cursor-not-allowed;
+  }
+
+  .btn-success {
+    @apply inline-flex items-center justify-center gap-2 px-5 py-2.5
+           bg-success-600 hover:bg-success-700
+           text-white font-medium rounded-lg
+           transition-all duration-150 ease-out
+           focus:outline-none focus-visible:ring-2 focus-visible:ring-success-500 focus-visible:ring-offset-2;
+  }
+
+  .input-field {
+    @apply w-full px-4 py-2.5
+           bg-white dark:bg-surface-800
+           border border-surface-300 dark:border-surface-600 rounded-lg
+           text-surface-900 dark:text-surface-100
+           placeholder:text-surface-400 dark:placeholder:text-surface-500
+           focus:outline-none focus:ring-2 focus:ring-primary-500/40 focus:border-primary-500
+           transition-all duration-150;
+  }
+
+  .upload-zone {
+    @apply border-2 border-dashed border-surface-300 dark:border-surface-600 rounded-2xl
+           bg-surface-50 dark:bg-surface-800/50
+           hover:border-primary-400 hover:bg-primary-50/50 dark:hover:bg-primary-900/10
+           transition-all duration-200 ease-out
+           cursor-pointer;
+  }
+
+  .upload-zone-active {
+    @apply border-primary-500 bg-primary-50 dark:bg-primary-900/20 shadow-glow;
+  }
+
+  .tree-node {
+    @apply flex items-center gap-2 px-3 py-2 rounded-lg
+           hover:bg-surface-100 dark:hover:bg-surface-700/50
+           transition-colors duration-100;
+  }
+
+  .badge {
+    @apply inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-medium;
+  }
+
+  .badge-success {
+    @apply badge bg-success-100 text-success-700 dark:bg-success-700/20 dark:text-success-500;
+  }
+
+  .badge-warning {
+    @apply badge bg-warning-100 text-warning-700 dark:bg-warning-600/20 dark:text-warning-500;
+  }
+
+  .badge-error {
+    @apply badge bg-danger-100 text-danger-700 dark:bg-danger-700/20 dark:text-danger-500;
+  }
+
+  .badge-info {
+    @apply badge bg-primary-100 text-primary-700 dark:bg-primary-700/20 dark:text-primary-300;
+  }
+
+  .skeleton {
+    @apply animate-pulse-subtle bg-surface-200 dark:bg-surface-700 rounded;
+  }
+}
+
+@layer utilities {
+  .scrollbar-thin {
+    scrollbar-width: thin;
+    scrollbar-color: theme('colors.surface.300') transparent;
+  }
+
+  .scrollbar-thin::-webkit-scrollbar {
+    width: 6px;
+    height: 6px;
+  }
+
+  .scrollbar-thin::-webkit-scrollbar-track {
+    background: transparent;
+  }
+
+  .scrollbar-thin::-webkit-scrollbar-thumb {
+    @apply bg-surface-300 dark:bg-surface-600 rounded-full;
+  }
+}
