@@ -360,6 +360,11 @@ class RepairService:
         """
         modified: dict[str, bytes] = {}
 
+        # Apply anchor policy: modify XHTML files to add missing anchors
+        if anchor_policy == AnchorPolicy.ADD_MISSING:
+            anchor_modified = self._apply_anchors(structure, candidates, source_path)
+            modified.update(anchor_modified)
+
         if structure.is_epub3:
             nav_href, nav_bytes, nav_created = self._ensure_nav_epub3(structure, toc, candidates)
             nav_zip_path = structure.resolve_href(nav_href)
@@ -378,6 +383,63 @@ class RepairService:
             opf_bytes = self._add_ncx_to_opf(structure, ncx_href, source_path)
             if opf_bytes is not None:
                 modified[structure.package.path] = opf_bytes
+
+        return modified
+
+    def _apply_anchors(
+        self,
+        structure: EpubStructure,
+        candidates: list[AvailableTarget],
+        source_path: str,
+    ) -> dict[str, bytes]:
+        """Apply ADD_MISSING anchor policy to XHTML files.
+
+        Returns dict of {zip_path: modified_xhtml_bytes} for files that need changes.
+        """
+        from .anchors import collect_existing_ids, resolve_anchor
+
+        modified: dict[str, bytes] = {}
+
+        # Group candidates by document
+        docs: dict[str, list[AvailableTarget]] = {}
+        for c in candidates:
+            if c.document_href not in docs:
+                docs[c.document_href] = []
+            docs[c.document_href].append(c)
+
+        for doc_href, doc_candidates in docs.items():
+            zip_path = structure.resolve_href(doc_href)
+            try:
+                xhtml_bytes = self._backend.read_entry_bytes(source_path, zip_path)
+            except Exception:
+                continue
+
+            # Collect existing ids to avoid conflicts
+            existing_ids = collect_existing_ids(xhtml_bytes)
+
+            # Track ids we're adding in this pass (to avoid duplicates within same file)
+            used_ids: set[str] = set()
+
+            current_bytes = xhtml_bytes
+            changed = False
+
+            for candidate in doc_candidates:
+                if candidate.has_existing_anchor and candidate.fragment:
+                    continue
+
+                fragment, new_bytes = resolve_anchor(
+                    candidate, current_bytes, "add-missing", existing_ids | used_ids
+                )
+                if fragment and new_bytes:
+                    # Update candidate's fragment so nav/NCX writer uses the new id
+                    candidate.fragment = fragment
+                    candidate.has_existing_anchor = True
+                    used_ids.add(fragment)
+                    current_bytes = new_bytes
+                    changed = True
+
+            if changed:
+                modified[zip_path] = current_bytes
 
         return modified
 

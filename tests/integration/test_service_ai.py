@@ -62,9 +62,11 @@ class TestAnchorGeneration:
             target_id="ch1.xhtml",
             document_href="ch1.xhtml",
             normalized_text="Chapter 1",
+            locator="h1:0",
+            document_order=0,
         )
-        id1 = _generate_anchor_id(candidate)
-        id2 = _generate_anchor_id(candidate)
+        id1 = _generate_anchor_id(candidate, set())
+        id2 = _generate_anchor_id(candidate, set())
         assert id1 == id2
         assert id1.startswith("tocfix-")
 
@@ -75,10 +77,14 @@ class TestAnchorGeneration:
             target_id="ch1.xhtml",
             document_href="ch1.xhtml",
             normalized_text="Chapter 1",
+            locator="h1:0",
+            document_order=0,
         )
         c2 = AvailableTarget(
             target_id="ch2.xhtml",
             document_href="ch2.xhtml",
             normalized_text="Chapter 2",
+            locator="h1:0",
+            document_order=1,
         )
-        assert _generate_anchor_id(c1) != _generate_anchor_id(c2)
+        assert _generate_anchor_id(c1, set()) != _generate_anchor_id(c2, set())

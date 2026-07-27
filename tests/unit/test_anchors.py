@@ -21,6 +21,8 @@ class TestAnchorAddMissing:
             document_href="ch1.xhtml",
             normalized_text="Chapter 1",
             has_existing_anchor=False,
+            locator="h1:0",
+            document_order=0,
         )
         fragment, modified = resolve_anchor(candidate, xhtml, "add-missing")
         assert fragment is not None
@@ -59,6 +61,7 @@ class TestAnchorAddMissing:
             document_href="ch1.xhtml",
             normalized_text="Nonexistent Heading",
             has_existing_anchor=False,
+            locator="h1:99",  # non-existent locator
         )
         result = _add_id_to_element(xhtml, candidate, "tocfix-test")
         # Should return original when element not found

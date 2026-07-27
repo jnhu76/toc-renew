@@ -29,6 +29,9 @@ class AvailableTarget(BaseModel):
     is_noise: bool = False
     noise_reason: str | None = None
     merged_from: list[str] = Field(default_factory=list)
+    # Stable locator for element identification (not text-based)
+    # Format: "tag:ordinal" where ordinal is the depth-first index among same-tag elements
+    locator: str = ""
 
 
 class CandidateGroup(BaseModel):

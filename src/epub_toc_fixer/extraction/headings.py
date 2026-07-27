@@ -113,6 +113,8 @@ def extract_heading_candidates(
     # Global DOM ordinal counter for stable depth-first ordering.
     # root.iter() visits each element exactly once, so no dedup needed.
     dom_ordinal = 0
+    # Per-tag counter for locator (e.g., "h1:0", "h1:1", "h2:0")
+    tag_counter: dict[str, int] = {}
 
     for elem in root.iter():
         tag = elem.tag.split("}")[-1] if "}" in elem.tag else elem.tag
@@ -129,6 +131,11 @@ def extract_heading_candidates(
         heading_level = _heading_level_from_tag(tag)
         fragment = elem.get("id")
 
+        # Build stable locator: "tag:ordinal among same-tag elements"
+        tag_idx = tag_counter.get(tag, 0)
+        locator = f"{tag}:{tag_idx}"
+        tag_counter[tag] = tag_idx + 1
+
         candidates.append(
             AvailableTarget(
                 target_id=_make_href(document_href, elem),
@@ -144,6 +151,7 @@ def extract_heading_candidates(
                 source=source,
                 candidate_kind=_kind_from_source(source),
                 has_existing_anchor=fragment is not None,
+                locator=locator,
             )
         )
         dom_ordinal += 1
