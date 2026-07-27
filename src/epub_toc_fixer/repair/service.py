@@ -261,6 +261,19 @@ class RepairService:
                 report.messages.append("写入后验证失败")
                 return report
 
+            # Post-write structural validation: re-read output and verify
+            post_structure = self._backend.read_structure(output_path)
+            from ..validation.toc import validate_final_toc
+            # Re-extract TOC from the actual output nav/NCX to detect corruption
+            post_toc = extract_existing_toc(post_structure)
+            if post_toc is not None:
+                post_toc_validation = validate_final_toc(post_toc, post_structure)
+                if not post_toc_validation.is_valid:
+                    report.exit_code = EXIT_VALIDATION_FAILED
+                    report.messages.append("写入后结构验证失败")
+                    report.messages.extend(post_toc_validation.errors[:5])
+                    return report
+
             # EPUBCheck (可选)
             if options.run_epubcheck:
                 from ..adapters.validation.epubcheck import EpubCheckAdapter
