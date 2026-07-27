@@ -148,6 +148,10 @@ class EbooklibBackend(EpubBackend):
         try:
             with zipfile.ZipFile(source_path, "r") as zf_in:
                 entries = zf_in.namelist()
+                # Read all ZipInfo to preserve metadata
+                source_info: dict[str, zipfile.ZipInfo] = {
+                    info.filename: info for info in zf_in.infolist()
+                }
 
                 with zipfile.ZipFile(temp_output, "w", zipfile.ZIP_DEFLATED) as zf_out:
                     # 首先写入 mimetype (不压缩)
@@ -165,7 +169,14 @@ class EbooklibBackend(EpubBackend):
                         else:
                             data = zf_in.read(entry)
 
-                        zf_out.writestr(entry, data, compress_type=zipfile.ZIP_DEFLATED)
+                        # Preserve original compression type and metadata
+                        info = source_info.get(entry)
+                        if info is not None:
+                            original_compress = info.compress_type
+                        else:
+                            original_compress = zipfile.ZIP_DEFLATED
+
+                        zf_out.writestr(entry, data, compress_type=original_compress)
 
                     # 写入 modified_entries 中新增的条目 (不在源 archive 中)
                     for name, data in modified_entries.items():
